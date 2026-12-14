@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multilingual Farmer Market Prices</title>
+    <!-- Tailwind CSS CDN for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chart.js Datalabels Plugin for showing values on bars -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+    <!-- Inter font from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+            color: #1f2937;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+            padding: 2rem;
+        }
+
+        .table-wrapper {
+            max-height: 400px;
+            overflow-y: auto;
+            border-radius: 0.75rem;
+            border: 1px solid #e5e7eb;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            position: sticky;
+            top: 0;
+            background-color: #f9fafb;
+            z-index: 10;
+        }
+
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        th {
+            font-weight: 600;
+            color: #1f2937;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+        }
+
+        tbody tr:hover {
+            background-color: #f3f4f6;
+            cursor: pointer;
+        }
+
+        .chart-wrapper {
+            margin-top: 2rem;
+            border-radius: 1.5rem;
+            padding: 1.5rem;
+            background-color: #f9fafb;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.03);
+            max-width: 100%;
+            max-height: 500px;
+        }
+
+        .trend-icon {
+            font-size: 1.25rem;
+        }
+        .trend-up { color: #10b981; }
+        .trend-down { color: #ef4444; }
+        .trend-stable { color: #6b7280; }
+        
+        .loading {
+            text-align: center;
+            font-weight: 500;
+            color: #6b7280;
+            padding: 2rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 flex items-center justify-center min-h-screen">
+    <div class="container">
+        <h1 id="main-title" class="text-3xl font-bold text-center text-green-700 mb-6" data-lang="main-title">🌾 Farmer Market Live Prices</h1>
+
+        <!-- Language selection buttons -->
+        <div class="flex justify-center gap-4 mb-6">
+            <button id="lang-en" class="px-4 py-2 rounded-lg bg-green-500 text-white font-semibold hover:bg-green-600 transition-all">English</button>
+            <button id="lang-hi" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-800 font-semibold hover:bg-gray-300 transition-all">हिन्दी</button>
+            <button id="lang-bn" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-800 font-semibold hover:bg-gray-300 transition-all">বাংলা</button>
+        </div>
+
+        <!-- 🔍 Search and filter section -->
+        <div class="flex flex-col md:flex-row gap-4 mb-6">
+            <input type="text" id="searchBar" placeholder="Search commodity (e.g., Wheat, Rice)..." class="flex-grow p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:border-green-500 transition-all" data-lang="search-placeholder">
+            <select id="stateFilter" class="p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:border-green-500 transition-all">
+                <option value="all" data-lang="all-states">All States</option>
+            </select>
+        </div>
+
+        <!-- ✅ Scrollable table container -->
+        <div class="table-wrapper">
+            <table id="priceTable" style="display:none;">
+                <thead>
+                    <tr>
+                        <th data-lang="commodity">Commodity</th>
+                        <th data-lang="market">Market</th>
+                        <th data-lang="state">State</th>
+                        <th data-lang="min-price">Min Price (₹/quintal)</th>
+                        <th data-lang="max-price">Max Price (₹/quintal)</th>
+                        <th data-lang="modal-price">Modal Price (₹/quintal)</th>
+                        <th data-lang="trend">Trend</th>
+                        <th data-lang="date">Date</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <div id="loadingMessage" class="loading">Fetching data...</div>
+        </div>
+
+        <!-- 📈 Chart wrapper with fixed size + scroll -->
+        <div class="chart-wrapper">
+            <canvas id="priceChart"></canvas>
+        </div>
+
+        <!-- ✨ Gemini API Feature Section -->
+        <div class="mt-8 p-6 bg-green-50 rounded-lg border border-green-200">
+            <h2 class="text-2xl font-bold text-green-800 mb-4" data-lang="insights-title">Commodity Insights</h2>
+            <div class="flex items-center gap-4 mb-4">
+                <button id="getInsightsBtn" class="px-6 py-3 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700 transition-all disabled:opacity-50" disabled data-lang="get-insights">
+                    Get Commodity Insights ✨
+                </button>
+                <span id="geminiLoading" class="hidden text-green-600 font-medium" data-lang="fetching-insights">Fetching insights...</span>
+            </div>
+            <div id="insightsOutput" class="text-gray-700 leading-relaxed min-h-[50px]" data-lang="insights-placeholder">
+                <p>Select a commodity from the table above and click the button to learn more about it!</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allData = [];
+        let chartInstance = null;
+        let currentLanguage = 'en';
+
+        // Translations object
+        const translations = {
+            'en': {
+                'main-title': '🌾 Farmer Market Live Prices',
+                'commodity': 'Commodity',
+                'market': 'Market',
+                'state': 'State',
+                'min-price': 'Min Price (₹/quintal)',
+                'max-price': 'Max Price (₹/quintal)',
+                'modal-price': 'Modal Price (₹/quintal)',
+                'trend': 'Trend',
+                'date': 'Date',
+                'search-placeholder': 'Search commodity (e.g., Wheat, Rice)...',
+                'all-states': 'All States',
+                'insights-title': 'Commodity Insights',
+                'get-insights': 'Get Commodity Insights ✨',
+                'fetching-insights': 'Fetching insights...',
+                'insights-placeholder': 'Select a commodity from the table above and click the button to learn more about it!',
+                'loading': 'Fetching data...',
+                'no-data': 'No data available',
+                'error': 'Error loading data',
+                'chart-title': 'Price Comparison by Commodity',
+                'chart-xaxis-label': 'Price (₹/quintal)',
+                'min-label': 'Min Price',
+                'max-label': 'Max Price',
+                'modal-label': 'Modal Price',
+                'commodities': {
+                    'Wheat': 'Wheat',
+                    'Rice': 'Rice',
+                    'Onion': 'Onion',
+                    'Potato': 'Potato',
+                    'Tomato': 'Tomato'
+                }
+            },
+            'hi': {
+                'main-title': '🌾 किसान बाजार लाइव कीमतें',
+                'commodity': 'वस्तु',
+                'market': 'बाजार',
+                'state': 'राज्य',
+                'min-price': 'न्यूनतम मूल्य (₹/क्विंटल)',
+                'max-price': 'अधिकतम मूल्य (₹/क्विंटल)',
+                'modal-price': 'मॉडल मूल्य (₹/क्विंटल)',
+                'trend': 'रुझान',
+                'date': 'दिनांक',
+                'search-placeholder': 'वस्तु खोजें (जैसे, गेहूं, चावल)...',
+                'all-states': 'सभी राज्य',
+                'insights-title': 'वस्तु अंतर्दृष्टि',
+                'get-insights': 'वस्तु अंतर्दृष्टि प्राप्त करें ✨',
+                'fetching-insights': 'अंतर्दृष्टि प्राप्त हो रही है...',
+                'insights-placeholder': 'ऊपर दी गई तालिका से एक वस्तु का चयन करें और उसके बारे में अधिक जानने के लिए बटन पर क्लिक करें!',
+                'loading': 'डेटा लाया जा रहा है...',
+                'no-data': 'कोई डेटा उपलब्ध नहीं है',
+                'error': 'डेटा लोड करने में त्रुटि',
+                'chart-title': 'वस्तु द्वारा मूल्य तुलना',
+                'chart-xaxis-label': 'मूल्य (₹/क्विंटल)',
+                'min-label': 'न्यूनतम मूल्य',
+                'max-label': 'अधिकतम मूल्य',
+                'modal-label': 'मॉडल मूल्य',
+                'commodities': {
+                    'Wheat': 'गेहूं',
+                    'Rice': 'चावल',
+                    'Onion': 'प्याज',
+                    'Potato': 'आलू',
+                    'Tomato': 'टमाटर'
+                }
+            },
+            'bn': {
+                'main-title': '🌾 কৃষক বাজারের লাইভ দাম',
+                'commodity': 'পণ্য',
+                'market': 'বাজার',
+                'state': 'রাজ্য',
+                'min-price': 'সর্বনিম্ন মূল্য (₹/কুইন্টাল)',
+                'max-price': 'সর্বোচ্চ মূল্য (₹/কুইন্টাল)',
+                'modal-price': 'মোডাল মূল্য (₹/কুইন্টাল)',
+                'trend': 'প্রবণতা',
+                'date': 'তারিখ',
+                'search-placeholder': 'পণ্য অনুসন্ধান করুন (যেমন, গম, চাল)...',
+                'all-states': 'সমস্ত রাজ্য',
+                'insights-title': 'পণ্য অন্তর্দৃষ্টি',
+                'get-insights': 'পণ্য অন্তর্দৃষ্টি পান ✨',
+                'fetching-insights': 'অন্তর্দৃষ্টি আনছে...',
+                'insights-placeholder': 'উপরের সারণি থেকে একটি পণ্য নির্বাচন করুন এবং সে সম্পর্কে আরও জানতে বোতামে ক্লিক করুন!',
+                'loading': 'ডেটা আনছে...',
+                'no-data': 'কোন ডেটা উপলব্ধ নেই',
+                'error': 'ডেটা লোড করতে ত্রুটি',
+                'chart-title': 'পণ্য অনুসারে মূল্য তুলনা',
+                'chart-xaxis-label': 'মূল্য (₹/কুইন্টাল)',
+                'min-label': 'সর্বনিম্ন মূল্য',
+                'max-label': 'সর্বোচ্চ মূল্য',
+                'modal-label': 'মোডাল মূল্য',
+                'commodities': {
+                    'Wheat': 'গম',
+                    'Rice': 'চাল',
+                    'Onion': 'পেঁয়াজ',
+                    'Potato': 'আলু',
+                    'Tomato': 'টমেটো'
+                }
+            }
+        };
+
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById('loadingMessage').style.display = 'block';
+            document.getElementById('priceTable').style.display = 'none';
+
+            fetch("http://127.0.0.1:8000/prices?limit=1000")
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('loadingMessage').style.display = 'none';
+                    document.getElementById('priceTable').style.display = '';
+
+                    if (data.data && data.data.length > 0) {
+                        allData = data.data;
+                        populateStates(allData);
+                        renderTableAndChart(allData);
+                        applyLanguage(currentLanguage);
+                    } else {
+                        showNoData();
+                    }
+                })
+                .catch(error => {
+                    console.error("Error fetching prices:", error);
+                    showError();
+                    document.getElementById('loadingMessage').style.display = 'none';
+                });
+
+            document.getElementById("searchBar")?.addEventListener("input", applyFilters);
+            document.getElementById("stateFilter")?.addEventListener("change", applyFilters);
+            document.getElementById("lang-en").addEventListener("click", () => {
+                applyLanguage('en');
+                setActiveLangButton('en');
+            });
+            document.getElementById("lang-hi").addEventListener("click", () => {
+                applyLanguage('hi');
+                setActiveLangButton('hi');
+            });
+            document.getElementById("lang-bn").addEventListener("click", () => {
+                applyLanguage('bn');
+                setActiveLangButton('bn');
+            });
+        });
+
+        function setActiveLangButton(lang) {
+            document.querySelectorAll('button[id^="lang-"]').forEach(button => {
+                if (button.id === `lang-${lang}`) {
+                    button.classList.remove('bg-gray-200', 'text-gray-800');
+                    button.classList.add('bg-green-500', 'text-white');
+                } else {
+                    button.classList.remove('bg-green-500', 'text-white');
+                    button.classList.add('bg-gray-200', 'text-gray-800');
+                }
+            });
+        }
+
+        function getTranslatedCommodityName(commodity, lang) {
+            const commodityMap = translations[lang]['commodities'];
+            // Check for exact match first
+            for (const key in commodityMap) {
+                if (commodity.toLowerCase() === key.toLowerCase()) {
+                    return commodityMap[key];
+                }
+            }
+            // If no exact match, return the original name
+            return commodity;
+        }
+
+        function applyLanguage(lang) {
+            currentLanguage = lang;
+            // Translate static elements with data-lang attribute
+            document.querySelectorAll('[data-lang]').forEach(el => {
+                const key = el.getAttribute('data-lang');
+                if (key && translations[lang][key]) {
+                    if (el.tagName === 'INPUT') {
+                        el.placeholder = translations[lang][key];
+                    } else {
+                        el.textContent = translations[lang][key];
+                    }
+                }
+            });
+
+            // Re-render table and chart with new translations
+            applyFilters();
+        }
+
+        function populateStates(data) {
+            const stateFilter = document.getElementById("stateFilter");
+            if (!stateFilter) return;
+
+            const states = [...new Set(data.map(item => item.state))].sort();
+
+            const allStatesOption = document.createElement("option");
+            allStatesOption.value = "all";
+            allStatesOption.setAttribute('data-lang', 'all-states');
+            allStatesOption.textContent = translations[currentLanguage]['all-states'];
+
+            stateFilter.innerHTML = '';
+            stateFilter.appendChild(allStatesOption);
+
+            states.forEach(state => {
+                const option = document.createElement("option");
+                option.value = state;
+                option.textContent = state;
+                stateFilter.appendChild(option);
+            });
+        }
+
+        function applyFilters() {
+            const searchTerm = document.getElementById("searchBar")?.value.toLowerCase() || "";
+            const selectedState = document.getElementById("stateFilter")?.value || "all";
+
+            let filtered = allData.filter(item =>
+                item.commodity.toLowerCase().includes(searchTerm)
+            );
+
+            if (selectedState !== "all") {
+                filtered = filtered.filter(item => item.state === selectedState);
+            }
+
+            renderTableAndChart(filtered);
+        }
+
+        function renderTableAndChart(data) {
+            const tableBody = document.querySelector("#priceTable tbody");
+            tableBody.innerHTML = "";
+            
+            const labels = data.map(item => getTranslatedCommodityName(item.commodity, currentLanguage));
+            const minPrices = data.map(item => parseInt(item.min_price) || 0);
+            const maxPrices = data.map(item => parseInt(item.max_price) || 0);
+            const modalPrices = data.map(item => parseInt(item.modal_price) || 0);
+
+            if (data.length === 0) {
+                const row = document.createElement("tr");
+                row.innerHTML = `<td colspan="8">${translations[currentLanguage]['no-data']}</td>`;
+                tableBody.appendChild(row);
+            } else {
+                data.forEach((item, index) => {
+                    const row = document.createElement("tr");
+
+                    const price = parseInt(item.modal_price) || 0;
+                    let trend = "→";
+                    if (index > 0) {
+                        if (price > (parseInt(data[index - 1].modal_price) || 0)) trend = "↑";
+                        else if (price < (parseInt(data[index - 1].modal_price) || 0)) trend = "↓";
+                    }
+
+                    row.innerHTML = `
+                        <td>${getTranslatedCommodityName(item.commodity, currentLanguage)}</td>
+                        <td>${item.market}</td>
+                        <td>${item.state}</td>
+                        <td>₹${item.min_price}</td>
+                        <td>₹${item.max_price}</td>
+                        <td>₹${item.modal_price}</td>
+                        <td>${trend}</td>
+                        <td>${item.date}</td>
+                    `;
+
+                    tableBody.appendChild(row);
+                });
+            }
+
+            const ctx = document.getElementById("priceChart").getContext("2d");
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: "bar",
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: translations[currentLanguage]['min-label'],
+                            data: minPrices,
+                            backgroundColor: "#84cc16",
+                            borderColor: "#65a30d",
+                            borderWidth: 1
+                        },
+                        {
+                            label: translations[currentLanguage]['modal-label'],
+                            data: modalPrices,
+                            backgroundColor: "#22c55e",
+                            borderColor: "#16a34a",
+                            borderWidth: 1
+                        },
+                        {
+                            label: translations[currentLanguage]['max-label'],
+                            data: maxPrices,
+                            backgroundColor: "#fde047",
+                            borderColor: "#facc15",
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: "top" },
+                        title: {
+                            display: true,
+                            text: translations[currentLanguage]['chart-title']
+                        },
+                        datalabels: {
+                            formatter: (value) => `₹${value}`,
+                            color: '#000',
+                            anchor: 'end',
+                            align: 'end',
+                            font: {
+                                weight: 'bold'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: translations[currentLanguage]['chart-xaxis-label']
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                autoSkip: false
+                            }
+                        }
+                    }
+                },
+                plugins: [ChartDataLabels]
+            });
+        }
+
+        function showNoData() {
+            const tableBody = document.querySelector("#priceTable tbody");
+            const row = document.createElement("tr");
+            row.innerHTML = `<td colspan="8">${translations[currentLanguage]['no-data']}</td>`;
+            tableBody.appendChild(row);
+            document.getElementById('loadingMessage').style.display = 'none';
+        }
+
+        function showError() {
+            const tableBody = document.querySelector("#priceTable tbody");
+            const row = document.createElement("tr");
+            row.innerHTML = `<td colspan="8">${translations[currentLanguage]['error']}</td>`;
+            tableBody.appendChild(row);
+            document.getElementById('loadingMessage').style.display = 'none';
+        }
+    </script>
+</body>
+</html>

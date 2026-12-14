@@ -1,0 +1,71 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 20px;
+  background: #f9f9f9;
+}
+
+h1 {
+  text-align: center;
+  margin-bottom: 20px;
+  color: #2e7d32;
+}
+
+#searchBar {
+  display: block;
+  margin: 0 auto 20px auto;
+  padding: 8px 12px;
+  width: 300px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+}
+
+/* ✅ Table container with vertical + horizontal scroll */
+.table-wrapper {
+  max-height: 400px;
+  overflow-y: auto;
+  overflow-x: auto;   /* NEW: allow horizontal scrolling */
+  margin-bottom: 20px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 900px; /* NEW: ensures wide table doesn't shrink too much */
+}
+
+table th, table td {
+  border: 1px solid #ddd;
+  padding: 10px;
+  text-align: center;
+  white-space: nowrap; /* NEW: prevent text wrapping */
+}
+
+table th {
+  background: #4CAF50;
+  color: white;
+  position: sticky;
+  top: 0;             /* ✅ keep headers visible while scrolling */
+  z-index: 1;
+}
+
+/* ✅ Chart wrapper with fixed size + horizontal scroll */
+.chart-wrapper {
+  width: 100%;
+  max-width: 900px;
+  height: 400px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: auto;
+  background: #fff;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.chart-wrapper canvas {
+  width: 1200px !important;  /* Force chart wider than wrapper */
+  height: 100% !important;
+}

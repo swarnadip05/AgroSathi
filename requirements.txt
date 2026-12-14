@@ -1,0 +1,14 @@
+flask
+flask-cors
+fastapi
+uvicorn
+requests
+numpy
+pandas
+scikit-learn
+joblib
+tqdm
+streamlit
+torch
+torchvision
+pillow
